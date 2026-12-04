@@ -21,7 +21,7 @@ def count_failed_logins(events):
 
 def find_login_after_failures(events):
     """Rule 2: FAILED_LIMIT ya zyada failures ke baad successful login."""
-    streaks = {}  # har user ke lagataar failed logins
+    streaks = {}
     alerts = []
     for e in events:
         user = e["user"]
@@ -30,7 +30,7 @@ def find_login_after_failures(events):
         elif e["event"] == "LOGIN_SUCCESS":
             if streaks.get(user, 0) >= FAILED_LIMIT:
                 alerts.append((user, streaks[user], e["timestamp"]))
-            streaks[user] = 0  # success ke baad streak reset
+            streaks[user] = 0
     return alerts
 
 
@@ -43,9 +43,44 @@ def find_sensitive_actions(events):
     return alerts
 
 
+def build_incidents(events):
+    """Correlation: Rule 2 + Rule 3 same user pe ho to ek incident."""
+    incidents = []
+    for user, n, login_ts in find_login_after_failures(events):
+        actions = [
+            (event, ts)
+            for u, event, ts in find_sensitive_actions(events)
+            if u == user and ts >= login_ts
+        ]
+        if actions:
+            incidents.append({
+                "user": user,
+                "failed": n,
+                "login_ts": login_ts,
+                "actions": actions,
+            })
+    return incidents
+
+
+def print_incident(number, inc):
+    print(f"=== INCIDENT {number}: possible account compromise "
+          f"and privilege escalation ===")
+    print(f"User: {inc['user']}")
+    print("Timeline:")
+    print(f"  1. {inc['failed']} failed logins (suspicious)")
+    print(f"  2. {inc['login_ts']} successful login (needs investigation)")
+    step = 3
+    for event, ts in inc["actions"]:
+        print(f"  {step}. {ts} {event} (high risk)")
+        step += 1
+    print("Reason: failed logins, then a successful login, then "
+          "account/privilege changes by the same user.")
+
+
 if __name__ == "__main__":
     events = read_logs("data/sample_logs.csv")
     print("Total events:", len(events))
+    print()
 
     failed = count_failed_logins(events)
     for user, n in failed.items():
@@ -53,11 +88,10 @@ if __name__ == "__main__":
             print(f"SUSPICIOUS: {user} had {n} failed logins")
         else:
             print(f"ok: {user} had {n} failed login(s)")
-
     print()
-    for user, n, ts in find_login_after_failures(events):
-        print(f"HIGH RISK: {user} logged in at {ts} after {n} failed logins")
 
-    print()
-    for user, event, ts in find_sensitive_actions(events):
-        print(f"HIGH RISK: {user} did {event} at {ts}")
+    incidents = build_incidents(events)
+    if not incidents:
+        print("No incidents found.")
+    for i, inc in enumerate(incidents, start=1):
+        print_incident(i, inc)
