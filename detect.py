@@ -1,6 +1,7 @@
 import csv
 
 FAILED_LIMIT = 5  # itne ya zyada failed logins = suspicious
+SENSITIVE_EVENTS = ("ACCOUNT_CREATED", "ADMIN_GRANTED")
 
 
 def read_logs(path):
@@ -33,6 +34,15 @@ def find_login_after_failures(events):
     return alerts
 
 
+def find_sensitive_actions(events):
+    """Rule 3: account banana ya admin permission dena."""
+    alerts = []
+    for e in events:
+        if e["event"] in SENSITIVE_EVENTS:
+            alerts.append((e["user"], e["event"], e["timestamp"]))
+    return alerts
+
+
 if __name__ == "__main__":
     events = read_logs("data/sample_logs.csv")
     print("Total events:", len(events))
@@ -47,3 +57,7 @@ if __name__ == "__main__":
     print()
     for user, n, ts in find_login_after_failures(events):
         print(f"HIGH RISK: {user} logged in at {ts} after {n} failed logins")
+
+    print()
+    for user, event, ts in find_sensitive_actions(events):
+        print(f"HIGH RISK: {user} did {event} at {ts}")
