@@ -43,4 +43,9 @@ TRACEHAWK reads security logs, applies detection rules, and links related events
 
 ## Status
 
-Rules 1-3, correlation and validation lab are done. Next: automated tests (pytest) and more test cases.
+Rules 1-3, correlation, validation lab and 4 automated tests (pytest) are done.
+
+Run the tests with:
+
+    pip install pytest
+    python -m pytest -q
