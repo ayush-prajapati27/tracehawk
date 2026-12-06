@@ -49,3 +49,7 @@ Run the tests with:
 
     pip install pytest
     python -m pytest -q
+
+## Project report
+
+Detailed build report: [TRACEHAWK_Project_Report.pdf](TRACEHAWK_Project_Report.pdf)
